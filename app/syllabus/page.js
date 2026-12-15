@@ -71,12 +71,12 @@ function TimetableCard() {
       </div>
 
       {!plan && (
-        <p className="page-sub mt-4">The plan starts on Day 1 (26 Sept 2026).</p>
+        <p className="page-sub mt-4">Yes Officer timetable starts on Day 1 (16 Dec 2026).</p>
       )}
 
       {plan && plan.phaseDone && (
         <p className="page-sub mt-4">
-          Phase A complete — mains mode now. Phase B day-wise plan is coming up.
+          Yes Officer 13-week plan complete — ab mock + revision mode.
         </p>
       )}
 
