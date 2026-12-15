@@ -1,56 +1,110 @@
-// Day-wise study timetable — Phase A (8 weeks) of the bank-exam plan.
-// Day 1 = 26 Sept 2026 (user's actual start). Pure data + date math, no React.
+// Day-wise study timetable — Yes Officer One Premium (recorded classes).
+// Timetable Day 1 = 16 Dec 2026 (Wed), 13 calendar weeks (Mon-Sun)
+// to Sun 14 Mar 2027. Week 1 is a short Wed-Sun week.
+// Slot times are unchanged from the old plan so the Timer/APK timetable
+// keeps working as-is; only the content inside each slot changed.
+// Pure data + date math, no React.
 
+// Original study start (26 Sept 2026). Dashboard totals count from here,
+// so this must NOT move when the timetable changes.
 export const PLAN_START = new Date(2026, 8, 26); // month is 0-based
 
-const QCOUNT = { Quant: 50, Reasoning: 40, English: 30 };
+// Yes Officer timetable anchor.
+export const TIMETABLE_START = new Date(2026, 11, 16); // 16 Dec 2026
+const TOTAL_DAYS = 89; // 16 Dec 2026 .. 14 Mar 2027
 
-// Phase A — Week 1..8 (index 0..7). Matches the full-proof plan's weekly table.
+const TEACHERS = {
+  Quant: 'Aashish Arora sir',
+  Reasoning: 'Ankush Lamba sir',
+  English: 'Nimisha Bansal mam',
+  'GA / Current Affairs': 'Kush Pandey sir',
+};
+
+// Timed practice right after each recorded class — class dekhna hi kaafi
+// nahi, usi topic ke questions time laga ke karne hain ("kal se behtar").
+const PRACTICE = {
+  Quant: 'Class ke baad usi topic ke 30Q timed (20 min) — mistakes notes me',
+  Reasoning: 'Class ke baad usi topic ka 1 set timed — mistakes notes me',
+  English: 'Class ke baad usi topic ki practice set — galtiyan notes me',
+};
+
+// Week 1..13 (index 0..12). Order by weightage: Quant speed maths first
+// (weakest section), arithmetic next, DI last; Reasoning misc first, then
+// puzzles/seating; English grammar -> practice types -> sectional.
 const WEEKS = [
   {
-    quant: ['Simplification', 'Approximation', 'Number Series'],
-    reasoning: ['Direction Sense', 'Blood Relations', 'Ranking'],
-    english: ['Tenses', 'Articles'],
-    gaFocus: 'Banking terms — 10/day',
+    quant: ['Simplification', 'Approximation', 'Number Series', 'Inequalities (Quadratic)'],
+    reasoning: ['Direction Sense', 'Blood Relations', 'Ranking & Order', 'Coding-Decoding'],
+    english: ['Grammar basics — 120 Rules start', 'Vocabulary — 10 words/day'],
+    gaFocus: 'Daily current affairs + banking terms',
   },
   {
-    quant: ['Percentage', 'Ratio-Proportion', 'Averages'],
-    reasoning: ['Syllogism', 'Inequalities'],
-    english: ['Error Spotting basics'],
-    gaFocus: 'Banking terms — 10/day',
+    quant: ['Percentage', 'Ratio & Proportion', 'Averages', 'Profit & Loss'],
+    reasoning: ['Syllogism', 'Inequalities (Reasoning)', 'Alphanumeric Series', 'Order & Ranking puzzles'],
+    english: ['Error Spotting', 'Subject-Verb Agreement'],
+    gaFocus: 'Daily current affairs + government schemes',
   },
   {
-    quant: ['Profit-Loss', 'Simple & Compound Interest'],
-    reasoning: ['Coding-Decoding', 'Alphanumeric Series'],
-    english: ['Cloze Test intro', 'Vocabulary — 10 words/day'],
-    gaFocus: 'Government schemes',
+    quant: ['Simple & Compound Interest', 'Partnership', 'Mixture & Alligation', 'Ages'],
+    reasoning: ['Puzzles — floor based', 'Puzzles — box based', 'Seating Arrangement — linear', 'Day/Month based puzzles'],
+    english: ['Cloze Test', 'Parajumble'],
+    gaFocus: 'Daily current affairs + RBI / banking awareness',
   },
   {
-    quant: ['Time & Work', 'Time-Speed-Distance'],
-    reasoning: ['Puzzles intro — floor, box, day-based'],
-    english: ['Parajumble'],
-    gaFocus: 'Sectional test (Quant + Reasoning) on Day 6',
+    quant: ['Time & Work', 'Pipes & Cisterns', 'Time, Speed & Distance', 'Boat, Stream & Train'],
+    reasoning: ['Seating Arrangement — circular', 'Scheduling puzzles', 'Input-Output intro', 'Data Sufficiency intro'],
+    english: ['Reading Comprehension — 1 daily (timed)', 'Fill in the Blanks'],
+    gaFocus: 'Daily current affairs + static GK (Bharat Ko Jaano)',
   },
   {
-    quant: ['DI basics — table & bar', 'Quadratic Equations'],
-    reasoning: ['Seating Arrangement — linear + circular'],
-    english: ['Reading Comprehension — 1 daily (timed)'],
-    gaFocus: 'RBI functions',
+    quant: ['DI — table & bar graph', 'DI — line & pie chart', 'Quadratic Equations', 'Arithmetic mixed practice'],
+    reasoning: ['Input-Output', 'Data Sufficiency', 'High-level puzzles', 'Seating — mixed'],
+    english: ['Phrase Replacement', 'Reading Comprehension — mains level'],
+    gaFocus: 'Daily current affairs + weekly CA revision',
   },
   {
-    quant: ['Mixture-Alligation', 'Partnership', 'Mensuration'],
-    reasoning: ['Input-Output', 'Data Sufficiency intro'],
-    english: ['Fill in the Blanks', 'Phrase Replacement'],
-    gaFocus: 'Banking awareness capsule',
+    quant: ['Mensuration', 'DI — caselet', 'DI — missing data', 'Speed maths revision'],
+    reasoning: ['Puzzles — mixed high level', 'Critical Reasoning intro', 'Statement & Assumption', 'Course of Action'],
+    english: ['English sectional test', 'Vocabulary revision'],
+    gaFocus: 'Daily current affairs + banking awareness capsule',
   },
   {
-    // Week 7 — full revision week
-    quant: ['Full Quant revision', 'Timed sets — 35Q/20min'],
-    reasoning: ['Full Reasoning revision', 'Timed sets'],
-    english: ['English sectional tests'],
-    gaFocus: 'Last 3 months CA revision',
+    quant: ['Mains Arithmetic — advanced', 'Mains DI — caselet', 'Quant sectional test', 'Weak topics redo'],
+    reasoning: ['Mains puzzles', 'Critical Reasoning', 'Reasoning sectional test', 'Weak topics redo'],
+    english: ['Descriptive — Essay', 'Descriptive — Formal Letter'],
+    gaFocus: 'Daily current affairs + last 3 months CA revision start',
   },
-  { mockWeek: true }, // Week 8 — mock week
+  {
+    quant: ['Prelims speed — sectional test', 'Arithmetic timed sets', 'DI timed sets', 'Weak topics redo'],
+    reasoning: ['Prelims speed — sectional test', 'Puzzle timed sets', 'Misc timed sets', 'Weak topics redo'],
+    english: ['English sectional test', 'RC + Cloze timed'],
+    gaFocus: 'Daily current affairs + static GK revision',
+  },
+  {
+    quant: ['Prelims speed — sectional test', 'Number Series + Simplification drill', 'Arithmetic timed sets', 'Weak topics redo'],
+    reasoning: ['Prelims speed — sectional test', 'Seating timed sets', 'Input-Output + DS drill', 'Weak topics redo'],
+    english: ['English sectional test', 'Error + Phrase drill'],
+    gaFocus: 'Daily current affairs + banking terms revision',
+  },
+  {
+    quant: ['Mains DI — advanced caselet', 'Mains Arithmetic', 'Quant sectional (mains)', 'Weak topics redo'],
+    reasoning: ['Mains puzzles — advanced', 'Critical Reasoning — advanced', 'Reasoning sectional (mains)', 'Weak topics redo'],
+    english: ['Descriptive writing practice', 'English sectional (mains)'],
+    gaFocus: 'Daily current affairs + last 3 months CA revision',
+  },
+  {
+    quant: ['Full Quant revision', 'Timed sets — 35Q / 20 min', 'DI mixed timed', 'Mistake notebook redo'],
+    reasoning: ['Full Reasoning revision', 'Timed sets — 40Q / 25 min', 'Puzzle mixed timed', 'Mistake notebook redo'],
+    english: ['English sectional tests', 'Vocabulary + grammar revision'],
+    gaFocus: 'Daily current affairs + weekly CA roundup',
+  },
+  {
+    quant: ['Prelims mock — Quant analysis', 'Speed drill — simplification/series', 'Arithmetic final revision', 'Weak topics redo'],
+    reasoning: ['Prelims mock — Reasoning analysis', 'Puzzle speed drill', 'Misc final revision', 'Weak topics redo'],
+    english: ['English mock analysis', 'RC speed drill'],
+    gaFocus: 'Daily current affairs + static GK final revision',
+  },
+  { mockWeek: true }, // Week 13 — mock week
 ];
 
 const SLOT_TIMES = {
@@ -71,63 +125,64 @@ export function diffDays(a, b) {
   return Math.round((dateOnly(a) - dateOnly(b)) / 86400000);
 }
 
-function focusFor(topics, dow, subject) {
+// dow = real weekday (0 Sun .. 6 Sat). Sunday = full mock, Saturday =
+// weekly revision; Mon-Fri rotate through the week's topics.
+function focusFor(topics, dow, subject, week) {
   if (dow === 6)
-    return { topic: `Weekly revision — ${subject}`, task: 'Timed test + mistakes in notes' };
-  const topic = topics[dow % topics.length];
-  const pass = Math.floor(dow / topics.length);
-  let task;
-  if (dow === 5) task = 'Timed practice set';
-  else if (pass === 0) task = `Concept + ${QCOUNT[subject]} practice questions`;
-  else task = 'Mixed practice + weak-spot revision';
-  return { topic, task };
+    return {
+      topic: `${TEACHERS[subject]} — weekly revision`,
+      task: 'Is hafte ke topics ka timed test + mistakes notes me',
+    };
+  // Mon=0 .. Fri=4; Week 1 starts Wed, so Wed counts as position 0 there.
+  const pos = dow - 1 - (week === 0 ? 2 : 0);
+  const idx = pos % topics.length;
+  const topic = topics[idx];
+  return {
+    topic: `${TEACHERS[subject]} — ${topic} (recorded class)`,
+    task: PRACTICE[subject],
+  };
 }
 
-function mockWeekSlots(dow) {
-  if (dow <= 4) {
-    return [
-      { slot: 'Quant', time: SLOT_TIMES.Quant, topic: 'Full RRB prelims mock (80 Q / 45 min)', task: `Mock ${dow + 1} of 5 — exam conditions` },
-      { slot: 'Reasoning', time: SLOT_TIMES.Reasoning, topic: 'Mock deep analysis', task: 'Every wrong/guessed question → notes' },
-      { slot: 'English', time: SLOT_TIMES.English, topic: 'Weak-area practice', task: 'From the mock analysis' },
-      { slot: 'GA / Current Affairs', time: SLOT_TIMES['GA / Current Affairs'], topic: 'Daily current affairs (light)', task: 'Headlines only' },
-      { slot: 'Revision', time: SLOT_TIMES.Revision, topic: 'Mistake notebook', task: 'Formula + vocab' },
-    ];
-  }
-  if (dow === 5) {
-    return [
-      { slot: 'Quant', time: SLOT_TIMES.Quant, topic: 'All 5 mocks — Quant mistakes redo', task: 'Timed re-attempt' },
-      { slot: 'Reasoning', time: SLOT_TIMES.Reasoning, topic: 'All 5 mocks — Reasoning mistakes redo', task: 'Timed re-attempt' },
-      { slot: 'English', time: SLOT_TIMES.English, topic: 'Error log revision', task: 'Notes sweep' },
-      { slot: 'GA / Current Affairs', time: SLOT_TIMES['GA / Current Affairs'], topic: 'Daily current affairs', task: 'Headlines + banking news' },
-      { slot: 'Revision', time: SLOT_TIMES.Revision, topic: 'Formula notebook', task: 'Final sweep' },
-    ];
-  }
+function sundaySlots() {
   return [
-    { slot: 'Quant', time: SLOT_TIMES.Quant, topic: 'Light revision', task: 'Formulas only' },
-    { slot: 'Reasoning', time: SLOT_TIMES.Reasoning, topic: 'Light revision', task: 'Short tricks' },
-    { slot: 'English', time: SLOT_TIMES.English, topic: 'Vocab + light reading', task: 'Easy day' },
-    { slot: 'GA / Current Affairs', time: SLOT_TIMES['GA / Current Affairs'], topic: 'Weekly CA roundup', task: 'Revise the week' },
-    { slot: 'Revision', time: SLOT_TIMES.Revision, topic: 'Rest / plan next phase', task: 'Recharge' },
+    { slot: 'Quant', time: SLOT_TIMES.Quant, topic: 'Full mock (prelims pattern)', task: 'Exam conditions — timer laga ke, bina pause' },
+    { slot: 'Reasoning', time: SLOT_TIMES.Reasoning, topic: 'Mock deep analysis', task: 'Har wrong/guessed question → notes me, kyun galat hua' },
+    { slot: 'English', time: SLOT_TIMES.English, topic: 'Weak-area practice', task: 'Mock analysis se jo weak nikla, wahi practice' },
+    { slot: 'GA / Current Affairs', time: SLOT_TIMES['GA / Current Affairs'], topic: `${TEACHERS['GA / Current Affairs']} — weekly CA revision`, task: 'Poore hafte ki current affairs ek baar phir' },
+    { slot: 'Revision', time: SLOT_TIMES.Revision, topic: 'Mistake notebook + formula revision', task: 'Agle hafte ka plan dekh lo' },
   ];
 }
 
-// Returns null before Day 1, { phaseDone: true } after Phase A (56 days).
+function mockWeekSlots(dow) {
+  if (dow === 0) return sundaySlots();
+  return [
+    { slot: 'Quant', time: SLOT_TIMES.Quant, topic: 'Full mock (prelims pattern)', task: 'Exam conditions — timer laga ke' },
+    { slot: 'Reasoning', time: SLOT_TIMES.Reasoning, topic: 'Mock deep analysis', task: 'Har wrong/guessed question → notes me' },
+    { slot: 'English', time: SLOT_TIMES.English, topic: 'Weak-area practice', task: 'Mock analysis se' },
+    { slot: 'GA / Current Affairs', time: SLOT_TIMES['GA / Current Affairs'], topic: `${TEACHERS['GA / Current Affairs']} — daily current affairs`, task: 'Headlines + banking news' },
+    { slot: 'Revision', time: SLOT_TIMES.Revision, topic: 'Mistake notebook', task: 'Formula + vocab final sweep' },
+  ];
+}
+
+// Returns null before Day 1, { phaseDone: true } after 13 weeks (89 days).
 export function getDayPlan(date) {
-  const dd = diffDays(date, PLAN_START);
+  const dd = diffDays(date, TIMETABLE_START);
   if (dd < 0) return null;
-  const week = Math.floor(dd / 7);
-  if (week > 7) return { phaseDone: true, dayNumber: dd + 1, date: dateOnly(date) };
-  const dow = dd % 7;
+  if (dd >= TOTAL_DAYS) return { phaseDone: true, dayNumber: dd + 1, date: dateOnly(date) };
+  const week = Math.floor((dd + 2) / 7); // calendar Mon-Sun weeks; Day 1 is Wed
+  const dow = dateOnly(date).getDay();
   const W = WEEKS[week];
   const dayNumber = dd + 1;
 
   let slots;
   if (W.mockWeek) {
     slots = mockWeekSlots(dow);
+  } else if (dow === 0) {
+    slots = sundaySlots();
   } else {
-    const q = focusFor(W.quant, dow, 'Quant');
-    const r = focusFor(W.reasoning, dow, 'Reasoning');
-    const e = focusFor(W.english, dow, 'English');
+    const q = focusFor(W.quant, dow, 'Quant', week);
+    const r = focusFor(W.reasoning, dow, 'Reasoning', week);
+    const e = focusFor(W.english, dow, 'English', week);
     slots = [
       { slot: 'Quant', time: SLOT_TIMES.Quant, topic: q.topic, task: q.task },
       { slot: 'Reasoning', time: SLOT_TIMES.Reasoning, topic: r.topic, task: r.task },
@@ -135,29 +190,34 @@ export function getDayPlan(date) {
       {
         slot: 'GA / Current Affairs',
         time: SLOT_TIMES['GA / Current Affairs'],
-        topic: 'Daily current affairs',
+        topic: `${TEACHERS['GA / Current Affairs']} — daily current affairs (recorded)`,
         task: W.gaFocus,
       },
       {
         slot: 'Revision',
         time: SLOT_TIMES.Revision,
-        topic: 'Formula notebook + vocab flashcards',
-        task: 'Mistakes → notes',
+        topic: 'Din ki mistakes + formula/vocab notes',
+        task: 'Jo aaj galat hua, wahi kal se behtar karna hai',
       },
     ];
   }
   return { dayNumber, weekNumber: week + 1, dow, mockWeek: !!W.mockWeek, slots, date: dateOnly(date) };
 }
 
-// The 7 days of the plan-week containing `date` (Day 1-anchored weeks).
+// The days of the calendar week (Mon-Sun) containing `date`.
+// Week 1 starts on Day 1 (Wed 16 Dec), so it shows Wed-Sun only.
 export function getPlanWeek(date) {
-  const dd = Math.max(0, diffDays(date, PLAN_START));
-  const start = new Date(PLAN_START);
-  start.setDate(start.getDate() + Math.floor(dd / 7) * 7);
-  return Array.from({ length: 7 }, (_, i) => {
+  const d = dateOnly(date);
+  const monday = new Date(d);
+  monday.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  const start = monday < TIMETABLE_START ? new Date(TIMETABLE_START) : monday;
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  const count = diffDays(sunday, start) + 1;
+  return Array.from({ length: count }, (_, i) => {
     const d = new Date(start);
     d.setDate(d.getDate() + i);
-    return { date: d, dayNumber: diffDays(d, PLAN_START) + 1 };
+    return { date: d, dayNumber: diffDays(d, TIMETABLE_START) + 1 };
   });
 }
 
