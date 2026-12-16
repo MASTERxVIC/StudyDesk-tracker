@@ -45,7 +45,7 @@ const WEEKS = [
     gaFocus: 'Daily current affairs + government schemes',
   },
   {
-    quant: ['Problems on Ages (3 videos)', 'Mixtures & Alligation (7 videos)', 'Profit, Loss & Discount — part 1 (11 videos total)', 'Profit, Loss & Discount — part 2 + Partnership'],
+    quant: ['Problems on Ages (3 videos)', 'Mixtures & Alligation (7 videos)', 'Profit, Loss & Discount — part 1 (11 videos total)', 'Profit, Loss & Discount — part 2 + Partnership (4 videos)'],
     reasoning: ['Puzzles — floor based', 'Puzzles — box based', 'Seating Arrangement — linear', 'Day/Month based puzzles'],
     english: ['Cloze Test', 'Parajumble'],
     gaFocus: 'Daily current affairs + RBI / banking awareness',
