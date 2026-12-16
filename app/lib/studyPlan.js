@@ -33,37 +33,37 @@ const PRACTICE = {
 // puzzles/seating; English grammar -> practice types -> sectional.
 const WEEKS = [
   {
-    quant: ['Simplification', 'Approximation', 'Number Series', 'Inequalities (Quadratic)'],
+    quant: ['Simplification & Approximation (8 videos)', 'Vedic Maths (5 videos)', 'Number Series (7 videos)', 'Simplification timed drill'],
     reasoning: ['Direction Sense', 'Blood Relations', 'Ranking & Order', 'Coding-Decoding'],
     english: ['Grammar basics — 120 Rules start', 'Vocabulary — 10 words/day'],
     gaFocus: 'Daily current affairs + banking terms',
   },
   {
-    quant: ['Percentage', 'Ratio & Proportion', 'Averages', 'Profit & Loss'],
+    quant: ['Linear, Quadratic & Cubic Equations (5 videos)', 'Percentage — part 1 (15 videos total)', 'Percentage — part 2', 'Ratio & Proportion (6 videos)'],
     reasoning: ['Syllogism', 'Inequalities (Reasoning)', 'Alphanumeric Series', 'Order & Ranking puzzles'],
     english: ['Error Spotting', 'Subject-Verb Agreement'],
     gaFocus: 'Daily current affairs + government schemes',
   },
   {
-    quant: ['Simple & Compound Interest', 'Partnership', 'Mixture & Alligation', 'Ages'],
+    quant: ['Problems on Ages (3 videos)', 'Mixtures & Alligation (7 videos)', 'Profit, Loss & Discount — part 1 (11 videos total)', 'Profit, Loss & Discount — part 2 + Partnership'],
     reasoning: ['Puzzles — floor based', 'Puzzles — box based', 'Seating Arrangement — linear', 'Day/Month based puzzles'],
     english: ['Cloze Test', 'Parajumble'],
     gaFocus: 'Daily current affairs + RBI / banking awareness',
   },
   {
-    quant: ['Time & Work', 'Pipes & Cisterns', 'Time, Speed & Distance', 'Boat, Stream & Train'],
+    quant: ['Average (5 videos)', 'AP & GP (4 videos)', 'SI & CI (9 videos)', 'Time, Work & Wages (9 videos)'],
     reasoning: ['Seating Arrangement — circular', 'Scheduling puzzles', 'Input-Output intro', 'Data Sufficiency intro'],
     english: ['Reading Comprehension — 1 daily (timed)', 'Fill in the Blanks'],
     gaFocus: 'Daily current affairs + static GK (Bharat Ko Jaano)',
   },
   {
-    quant: ['DI — table & bar graph', 'DI — line & pie chart', 'Quadratic Equations', 'Arithmetic mixed practice'],
+    quant: ['Pipes & Cistern (4 videos)', 'Time Speed Distance — part 1 (17 videos total)', 'Time Speed Distance — part 2', 'Boats & Stream (5 videos)'],
     reasoning: ['Input-Output', 'Data Sufficiency', 'High-level puzzles', 'Seating — mixed'],
     english: ['Phrase Replacement', 'Reading Comprehension — mains level'],
     gaFocus: 'Daily current affairs + weekly CA revision',
   },
   {
-    quant: ['Mensuration', 'DI — caselet', 'DI — missing data', 'Speed maths revision'],
+    quant: ['Mensuration 2D & 3D (7 videos)', 'Permutation, Combination & Probability (9 videos)', 'Number System (7 videos)', 'Maths Doubt Session (6 videos) + weak topics'],
     reasoning: ['Puzzles — mixed high level', 'Critical Reasoning intro', 'Statement & Assumption', 'Course of Action'],
     english: ['English sectional test', 'Vocabulary revision'],
     gaFocus: 'Daily current affairs + banking awareness capsule',
