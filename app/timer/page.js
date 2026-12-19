@@ -24,6 +24,16 @@ import { bust } from '../lib/fetchCache';
      resumeSession()     -> paused duration se anchor shift, alarms dobara schedule
      endSession()        -> anchor hatao (alarms default timetable pe wapas)
    Bridge na mile (desktop browser) to localStorage fallback — sirf timer, alarms nahi.
+
+   Phone-PC sync (2026-12-19): session state server pe bhi rehti hai
+   (/api/timer-session). Jo device action karta hai (start/pause/
+   resume/skip/end) wo updatedAtMs stamp ke saath server pe likhta
+   hai; dusra device har 10 sec poll karke nayi state adopt kar
+   leta hai — last-write-wins. Study-time accumulator bhi sync
+   hota hai (max-wins, har ~20 sec), taaki End Session ka prefill
+   dusre device pe bhi sahi aaye. APK v31+ bridge me setSessionState
+   hai, isliye PC ka action phone ke alarms tak pahunchta hai;
+   purane APK pe phone -> PC sync chalta hai, PC -> phone nahi.
 -------------------------------------------------------------------------------------- */
 
 // Timetable.java ka mirror (durations, minutes) — sirf fallback ke liye
@@ -121,15 +131,80 @@ function readFallback() {
         pauseStart: s.pauseStart > 0 ? s.pauseStart : -1,
         pausedTotal: s.pausedTotal > 0 ? s.pausedTotal : 0,
         shifts: Array.isArray(s.shifts) ? s.shifts : [],
+        updatedAtMs: s.updatedAtMs > 0 ? s.updatedAtMs : 0,
+        date: typeof s.date === 'string' ? s.date : '',
       };
   } catch { /* ignore */ }
-  return { anchor: -1, pauseStart: -1, pausedTotal: 0, shifts: [] };
+  return { anchor: -1, pauseStart: -1, pausedTotal: 0, shifts: [], updatedAtMs: 0, date: '' };
 }
 
-function writeFallback(anchor, pauseStart, pausedTotal, shifts) {
+function writeFallback(anchor, pauseStart, pausedTotal, shifts, updatedAtMs, date) {
   if (anchor > 0)
-    localStorage.setItem(LS_KEY, JSON.stringify({ anchor, pauseStart, pausedTotal: pausedTotal || 0, shifts: shifts || [] }));
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      anchor, pauseStart, pausedTotal: pausedTotal || 0, shifts: shifts || [],
+      updatedAtMs: updatedAtMs || 0, date: date || '',
+    }));
   else localStorage.removeItem(LS_KEY);
+}
+
+// ---- Phone-PC sync helpers ----
+const STAMP_KEY = 'sd_timer_updated_at'; // is device ke last action/adopt ka stamp
+const SEEN_KEY = 'sd_timer_server_seen'; // server ka last dekha hua stamp
+
+function readStamp(key) {
+  try { return Number(localStorage.getItem(key)) || 0; } catch { return 0; }
+}
+function writeStamp(key, v) {
+  try { localStorage.setItem(key, String(v || 0)); } catch { /* ignore */ }
+}
+
+// State ka fingerprint (stamp/accum ke bina) — badlaav pehchanne ke liye
+function stateHash(s) {
+  return JSON.stringify([s.anchor, s.pauseStart, s.pausedTotal, s.shifts, s.date]);
+}
+
+// Purane APK bridge me shifts nahi milte, sirf shifted slots milte hain.
+// Slot start aur base start ka farak nikaal ke shift events dobara banao.
+function deriveShifts(anchor, slots) {
+  if (!anchor || anchor <= 0 || !Array.isArray(slots) || !slots.length) return [];
+  const base = buildSlots(anchor);
+  const out = [];
+  let prevDiff = 0;
+  for (let i = 0; i < Math.min(slots.length, base.length); i++) {
+    const diff = slots[i].start - base[i].start;
+    if (diff !== prevDiff) {
+      out.push({ from: i, by: diff - prevDiff });
+      prevDiff = diff;
+    }
+  }
+  return out;
+}
+
+// Kisi bhi source (bridge / fallback / server) ki state ko ek shape me lao.
+// Kal ki bachi hui state aaj ki session nahi hai — anchor hata do.
+function normalizeState(s) {
+  const out = {
+    anchor: s && s.anchor > 0 ? s.anchor : -1,
+    pauseStart: s && s.pauseStart > 0 ? s.pauseStart : -1,
+    pausedTotal: s && s.pausedTotal > 0 ? s.pausedTotal : 0,
+    shifts: s && Array.isArray(s.shifts)
+      ? s.shifts
+          .map((x) => (Array.isArray(x) ? { from: x[0], by: x[1] } : x))
+          .filter((x) => x && Number.isFinite(x.from) && Number.isFinite(x.by))
+      : [],
+    date: s && typeof s.date === 'string' ? s.date : '',
+    updatedAtMs: s && s.updatedAtMs > 0 ? s.updatedAtMs : 0,
+    accumMs: s && s.accumMs > 0 ? s.accumMs : 0,
+    accumAnchor: s && s.accumAnchor > 0 ? s.accumAnchor : -1,
+  };
+  if (out.anchor > 0 && !out.date) out.date = todayISO();
+  if (out.date && out.date !== todayISO()) {
+    out.anchor = -1;
+    out.pauseStart = -1;
+    out.pausedTotal = 0;
+    out.shifts = [];
+  }
+  return out;
 }
 
 // Aaj ke custom slot topics (popup/edit se) — localStorage, date-wise
@@ -166,7 +241,8 @@ export default function TimerPage() {
   const accumRef = useRef(0);
   const lastTickRef = useRef(0);
   const anchorSeenRef = useRef(null);
-  const liveRef = useRef({ active: false, paused: false, curTitle: null });
+  const liveRef = useRef({ active: false, paused: false, curTitle: null, anchor: null });
+  const lastAccumPushRef = useRef(0);
   const loadAccum = () => {
     try {
       const rawA = localStorage.getItem(ACCUM_KEY);
@@ -199,6 +275,23 @@ export default function TimerPage() {
     if (st.active && !st.paused && st.curTitle && isStudySlot(st.curTitle)) {
       accumRef.current += dt;
       saveAccum();
+      // Study-time hisaab server pe bhi bhejo (har ~20 sec, accum-only —
+      // session state ko chhoota nahi) taaki dusre device pe End karne
+      // par bhi prefill sahi aaye.
+      const nowMs = Date.now();
+      if (st.anchor && nowMs - lastAccumPushRef.current > 20000) {
+        lastAccumPushRef.current = nowMs;
+        fetch('/api/timer-session', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            accumOnly: true,
+            accumMs: Math.round(accumRef.current),
+            accumAnchor: st.anchor,
+          }),
+          keepalive: true,
+        }).catch(() => {});
+      }
     }
   };
 
@@ -232,6 +325,143 @@ export default function TimerPage() {
     syncAccum(an);
   }, []);
 
+  // ---- Phone-PC sync ----
+  // Is device ki current session state (bridge ya fallback se)
+  const readLocalState = () => {
+    const b = getBridge();
+    if (b) {
+      try {
+        const st = JSON.parse(b.getSessionState());
+        const anchor = st.anchor > 0 ? st.anchor : -1;
+        return normalizeState({
+          anchor,
+          pauseStart: st.pauseStart,
+          pausedTotal: st.pausedTotal,
+          // v31+ bridge shifts deta hai; purane pe slots se derive karo
+          shifts: Array.isArray(st.shifts) ? st.shifts : deriveShifts(anchor, st.slots),
+          date: st.date || '',
+          // v31+ native stamp; purane pe stored stamp, kam se kam anchor
+          // (notification/dialog se start hua session server se naya hai)
+          updatedAtMs: st.updatedAtMs > 0
+            ? st.updatedAtMs
+            : Math.max(readStamp(STAMP_KEY), anchor > 0 ? anchor : 0),
+        });
+      } catch { /* bridge toot gaya to fallback */ }
+    }
+    const fb = readFallback();
+    return normalizeState({
+      ...fb,
+      updatedAtMs: fb.updatedAtMs > 0 ? fb.updatedAtMs : readStamp(STAMP_KEY),
+    });
+  };
+
+  // Server wali state is device pe lagao. Purane APK bridge me
+  // setSessionState nahi hai — wahan adopt nahi ho sakta, false return.
+  const applyServerState = (s) => {
+    const b = getBridge();
+    if (b) {
+      if (typeof b.setSessionState !== 'function') return false;
+      try {
+        b.setSessionState(JSON.stringify({
+          anchor: s.anchor,
+          pauseStart: s.pauseStart,
+          pausedTotal: s.pausedTotal,
+          shifts: s.shifts.map((x) => [x.from, x.by]),
+          date: s.date || todayISO(),
+          updatedAtMs: s.updatedAtMs,
+        }));
+      } catch { return false; }
+    } else {
+      writeFallback(s.anchor, s.pauseStart, s.pausedTotal, s.shifts, s.updatedAtMs, s.date);
+    }
+    writeStamp(STAMP_KEY, s.updatedAtMs);
+    refresh();
+    return true;
+  };
+
+  const pushState = (s, stamp) => {
+    writeStamp(STAMP_KEY, stamp);
+    fetch('/api/timer-session', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        date: s.date || todayISO(),
+        anchor: s.anchor,
+        pauseStart: s.pauseStart,
+        pausedTotal: s.pausedTotal,
+        shifts: s.shifts,
+        accumMs: Math.round(accumRef.current),
+        accumAnchor: s.anchor > 0 ? s.anchor : (anchorSeenRef.current || -1),
+        updatedAtMs: stamp,
+        device: getBridge() ? 'phone' : 'pc',
+      }),
+      keepalive: true, // End ke baad /daily redirect pe bhi write pahunch jaye
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((stored) => {
+        if (!stored) return;
+        writeStamp(SEEN_KEY, Math.max(readStamp(SEEN_KEY), stored.updatedAtMs || 0));
+        // Server pe isse nayi state thi, hamari write reject hui —
+        // wahi nayi state adopt kar lo (poll ka wait mat karo)
+        if ((stored.updatedAtMs || 0) > stamp) {
+          const srv = normalizeState(stored);
+          if (stateHash(srv) !== stateHash(readLocalState())) applyServerState(srv);
+        }
+      })
+      .catch(() => { /* offline — agle poll/action pe phir try hoga */ });
+  };
+
+  // User action ke baad: fresh local state padho, stamp lagao, server bhejo
+  const syncPushFromLocal = () => {
+    const s = readLocalState();
+    const stamp = Date.now();
+    if (!getBridge()) {
+      writeFallback(s.anchor, s.pauseStart, s.pausedTotal, s.shifts, stamp, s.date || todayISO());
+    }
+    pushState({ ...s, date: s.date || todayISO() }, stamp);
+  };
+
+  const pullSync = async () => {
+    let srv;
+    try {
+      const r = await fetch('/api/timer-session');
+      if (!r.ok) return;
+      srv = normalizeState(await r.json());
+    } catch { return; /* offline */ }
+    const local = readLocalState();
+    const seen = readStamp(SEEN_KEY);
+    writeStamp(SEEN_KEY, Math.max(seen, srv.updatedAtMs));
+
+    if (srv.updatedAtMs > local.updatedAtMs) {
+      // Dusre device ne baad me action kiya — uski state jeetegi
+      if (stateHash(srv) !== stateHash(local)) {
+        applyServerState(srv); // purane APK pe false — server overwrite nahi hoga
+      } else {
+        writeStamp(STAMP_KEY, srv.updatedAtMs);
+      }
+    } else if (
+      local.anchor > 0 &&
+      stateHash(local) !== stateHash(srv) &&
+      // Server pe aisi nayi state jo humne dekhi hi nahi aur adopt bhi
+      // nahi kar sakte (purana APK) — use auto-push se mat kuchlo.
+      // User khud action karega to syncPushFromLocal bhej dega.
+      !(srv.updatedAtMs > seen && getBridge() && typeof getBridge().setSessionState !== 'function')
+    ) {
+      // Local session server se aage hai (jaise notification se start) — upar bhejo.
+      // Stamp asli action time hi rakho, taaki beech me dusre device ka
+      // naya action is purani write se na kuchla jaye (server guard).
+      pushState(local, local.updatedAtMs > srv.updatedAtMs ? local.updatedAtMs : Date.now());
+    }
+
+    // Study-time hisaab: same session ho to zyada wala rakho
+    const curAnchor = readLocalState().anchor;
+    if (srv.anchor > 0 && srv.accumAnchor === curAnchor && srv.accumMs > accumRef.current) {
+      accumRef.current = srv.accumMs;
+      anchorSeenRef.current = curAnchor;
+      saveAccum();
+    }
+  };
+
   useEffect(() => {
     const saved = loadAccum();
     accumRef.current = saved.ms;
@@ -244,15 +474,22 @@ export default function TimerPage() {
       fetch('/api/syllabus').catch(() => {});
     } catch {}
     const t = setInterval(() => { setNow(Date.now()); accumulate(); }, 1000);
+    // Phone-PC sync: khulte hi ek baar, phir har 10 sec (sirf visible ho tab)
+    pullSync();
+    const syncT = setInterval(() => {
+      if (document.visibilityState === 'visible') pullSync();
+    }, 10000);
     const onVis = () => {
-      if (document.visibilityState === 'visible') refresh();
+      if (document.visibilityState === 'visible') { refresh(); pullSync(); }
     };
+    const onFocus = () => { refresh(); pullSync(); };
     document.addEventListener('visibilitychange', onVis);
-    window.addEventListener('focus', refresh);
+    window.addEventListener('focus', onFocus);
     return () => {
       clearInterval(t);
+      clearInterval(syncT);
       document.removeEventListener('visibilitychange', onVis);
-      window.removeEventListener('focus', refresh);
+      window.removeEventListener('focus', onFocus);
     };
   }, [refresh]);
 
@@ -265,6 +502,7 @@ export default function TimerPage() {
     } finally {
       setBusy(false);
       refresh();
+      syncPushFromLocal();
     }
   };
 
@@ -273,10 +511,11 @@ export default function TimerPage() {
     try {
       const b = getBridge();
       if (b && b.pauseSession) b.pauseSession();
-      else if (anchor) writeFallback(anchor, Date.now(), pausedTotal);
+      else if (anchor) writeFallback(anchor, Date.now(), pausedTotal, shifts);
     } finally {
       setBusy(false);
       refresh();
+      syncPushFromLocal();
     }
   };
 
@@ -306,6 +545,7 @@ export default function TimerPage() {
     } finally {
       setBusy(false);
       refresh();
+      syncPushFromLocal();
     }
   };
 
@@ -347,6 +587,7 @@ export default function TimerPage() {
       const b = getBridge();
       if (b) b.endSession();
       else writeFallback(-1, -1, 0);
+      syncPushFromLocal(); // tombstone: dusra device bhi session band kar dega
     } finally {
       setBusy(false);
     }
@@ -367,6 +608,8 @@ export default function TimerPage() {
       if (!r.ok) throw new Error('save failed');
       const b = getBridge();
       if (b && b.endSession) b.endSession(); // ended-today flag -> aaj ke alarms band
+      else writeFallback(-1, -1, 0);
+      syncPushFromLocal();
       window.location.href = '/daily';
     } catch {
       alert('Could not save the busy entry. Please check your connection and try again.');
@@ -379,6 +622,7 @@ export default function TimerPage() {
 
   const onSkip = () => {
     setBusy(true);
+    let endedViaFinish = false; // finishSession khud tombstone push karta hai
     try {
       const nowMs = Date.now();
       let cur = -1;
@@ -388,6 +632,7 @@ export default function TimerPage() {
       // Last slot pe skip (ya saare slots ka time nikal gaya) = session end, bina confirm
       const pastAll = slots.length > 0 && nowMs >= slots[slots.length - 1].end;
       if (anchor && (pastAll || (cur >= 0 && cur + 1 >= slots.length))) {
+        endedViaFinish = true;
         finishSession(false);
         return;
       }
@@ -397,7 +642,7 @@ export default function TimerPage() {
         // web finish flow chalao: actual-study prefill + /daily kholo
         let nativeEnded = false;
         try { nativeEnded = !!(b.skipToNext && b.skipToNext()); } catch { nativeEnded = false; }
-        if (nativeEnded) { finishSession(false); return; }
+        if (nativeEnded) { endedViaFinish = true; finishSession(false); return; }
       } else if (anchor) {
         // Desktop fallback: wahi anchor-shift math (cur upar compute ho chuka)
         if (cur >= 0 && cur + 1 < slots.length) {
@@ -410,6 +655,7 @@ export default function TimerPage() {
     } finally {
       setBusy(false);
       refresh();
+      if (!endedViaFinish) syncPushFromLocal();
     }
   };
 
@@ -476,7 +722,7 @@ export default function TimerPage() {
   const next = active ? slots.find((s) => s.start > effNow) : null;
   const curTitle = current ? current.title : null;
   const curIdx = current ? slots.findIndex((s) => s === current) : -1;
-  liveRef.current = { active, paused, curTitle };
+  liveRef.current = { active, paused, curTitle, anchor };
 
   // Topic popup: ek subject me din me sirf ek baar (save ho ya dismiss, dobara nahi)
   const topicAskedKey = () => `topic-asked-${todayISO()}`;
